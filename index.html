@@ -356,7 +356,7 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
 <div class="nav">
   <div class="nav-top">
     <button class="nav-menu" onclick="openDrawer()">☰</button>
-    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v11.1</span></div>
+    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v11.2</span></div>
     <div class="nav-person" id="nav-person">New meeting</div>
     <div id="user-avatar" style="display:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);overflow:hidden;cursor:pointer;flex-shrink:0;" onclick="showUserMenu()" title="Account"></div>
     <button class="lang-btn" id="lang-btn" onclick="toggleLang()">עב</button>
@@ -1030,7 +1030,8 @@ var MEETINGS_KEY='mp_meetings_v1', CONTACTS_KEY='mp_contacts_v1', BRAVE_KEY_STOR
 var currentId=null;
 var _meetingDirty=false; // true once user has made any change
 var _lastNameValue=''; // track last saved name
-var _lastNameTime=0;  // when name last changed
+var _lastNameTime=Date.now();  // when name last changed — init to now so 15s clock starts fresh
+var _prevSavedName=''; // name at the previous periodic save — must match twice
 var state={wants:[],storyChips:[],greenChips:[],redChips:[],scores:{},questions:[],actions:[],keyMessages:[],goals:[],impression:{stars:0,posTags:[],negTags:[]}};
 
 var IMP_POS = ['Ambitious','Accountable','Authentic','Trustworthy','Resilient','Sharp','Collaborative','Generous','Self-aware','Driven'];
@@ -1118,13 +1119,20 @@ function saveCurrentMeeting(showIndicator){
     // Only add to network if:
     // 1. Name has at least 2 words
     // 2. Name has been stable (unchanged) for at least 15 seconds
+    // Only add to network if:
+    // 1. Name has at least 2 words
+    // 2. Name has been stable for 15+ seconds (not changed since last keystroke)
+    // 3. Name matches what was saved in the PREVIOUS periodic save (stable across 2 saves = ~10s)
     var nameStable = name && name.indexOf(' ')>0 &&
       name===_lastNameValue &&
-      (Date.now()-_lastNameTime) > 15000;
+      (Date.now()-_lastNameTime) > 15000 &&
+      name===_prevSavedName;
     if(nameStable){
       autoAddToNetwork(name, snap.role||'', snap.date||'');
       syncMustHavesToContact(name);
     }
+    // Update previous saved name for next check
+    _prevSavedName = name;
     var ind=document.getElementById('nav-autosave');
     if(ind){
       if(saved===false){ind.textContent='⚠️ Save failed';ind.style.color='#EF4444';}
@@ -1252,6 +1260,7 @@ function newMeeting(){
   saveCurrentMeeting();
   currentId='mtg_'+Date.now();
   _meetingDirty=false;
+  _lastNameValue=''; _lastNameTime=Date.now(); _prevSavedName='';
   state={wants:[],storyChips:[],greenChips:[],redChips:[],scores:{},questions:[],actions:[],keyMessages:[],goals:[],impression:{stars:0,posTags:[],negTags:[]}};
   ['f-person','f-date','f-type','f-role','f-edu','f-mil','f-conn','f-wants-other','f-st-loc','f-st-mutual','f-st-news','f-st-personal','f-st-other','f-notes','f-well','f-improve','f-insight','f-other','f-next','f-next-detail','f-research-name'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
@@ -2472,6 +2481,7 @@ function initApp(){
   document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
   currentId='mtg_'+Date.now();
   _meetingDirty=false;
+  _lastNameValue=''; _lastNameTime=Date.now(); _prevSavedName='';
   applyLang();
   buildChipGroup('wants-chips',WANTS,'wants');
   renderKMPrep();
