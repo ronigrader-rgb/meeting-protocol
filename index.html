@@ -77,6 +77,9 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
 .ci-nudge{margin-top:7px;background:var(--amberl);border-left:3px solid var(--amber);padding:7px 11px;border-radius:0 var(--r) var(--r) 0;font-size:12px;color:var(--amber);font-weight:600;}
 
 /* PERSON PROFILE */
+.pf-stars{display:flex;gap:6px;margin:4px 0;}
+.pf-star{font-size:24px;cursor:pointer;opacity:0.2;transition:opacity 0.1s;-webkit-tap-highlight-color:transparent;}
+.pf-star.on{opacity:1;}
 .profile-overlay{position:fixed;inset:0;background:#fff;z-index:300;overflow-y:auto;display:none;}
 .profile-overlay.open{display:block;}
 .profile-header{background:var(--black);padding:16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2;}
@@ -356,9 +359,10 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
 <div class="nav">
   <div class="nav-top">
     <button class="nav-menu" onclick="openDrawer()">☰</button>
-    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v11.2</span></div>
+    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v12.1</span></div>
     <div class="nav-person" id="nav-person">New meeting</div>
     <div id="user-avatar" style="display:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);overflow:hidden;cursor:pointer;flex-shrink:0;" onclick="showUserMenu()" title="Account"></div>
+    <button class="lang-btn" onclick="openNetworkMap()" title="Network Map">🗺</button>
     <button class="lang-btn" id="lang-btn" onclick="toggleLang()">עב</button>
     <span class="nav-autosave" id="nav-autosave"></span>
   </div>
@@ -379,6 +383,11 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
         <input class="autocomplete-input" id="f-person" type="text" placeholder="Start typing a name..." autocomplete="off" oninput="onPersonInput()" onblur="setTimeout(()=>closeAC(),200)">
         <div class="ac-dropdown" id="ac-dropdown"></div>
       </div>
+    </div>
+    <div id="add-to-network-row" style="display:none;margin-bottom:10px;">
+      <button onclick="addPersonToNetwork()" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+        <span>👥</span><span id="add-to-network-label">Add to Network</span>
+      </button>
     </div>
     <div class="field-row">
       <div class="field"><label>Date</label><input id="f-date" type="date"></div>
@@ -682,7 +691,23 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
       <div class="profile-field"><label>Email</label><input id="pf-email" type="email" placeholder="email@example.com"></div>
       <div class="profile-field"><label>Phone</label><input id="pf-phone" type="tel" placeholder="+1 234 567 8900"></div>
       <div class="profile-field"><label>LinkedIn URL</label><input id="pf-linkedin" type="url" placeholder="https://linkedin.com/in/..."></div>
+      <div class="profile-field"><label>Region</label><input id="pf-region" type="text" placeholder="e.g. Tel Aviv, NYC, London..."></div>
+      <div class="profile-field"><label>Group / Category</label><input id="pf-group" type="text" placeholder="e.g. Search fund, VC, BCG alumni..."></div>
       <div class="profile-field"><label>Notes</label><input id="pf-notes" type="text" placeholder="Any notes..."></div>
+      <div class="profile-field">
+        <label>Overall impression (1-5)</label>
+        <div class="pf-stars" id="pf-impression-stars" data-field="pf-impression-val">
+          <span class="pf-star" data-v="1">★</span><span class="pf-star" data-v="2">★</span><span class="pf-star" data-v="3">★</span><span class="pf-star" data-v="4">★</span><span class="pf-star" data-v="5">★</span>
+        </div>
+        <input type="hidden" id="pf-impression-val" value="0">
+      </div>
+      <div class="profile-field">
+        <label>Want to meet again (1-5)</label>
+        <div class="pf-stars" id="pf-wtm-stars" data-field="pf-wtm-val">
+          <span class="pf-star" data-v="1">★</span><span class="pf-star" data-v="2">★</span><span class="pf-star" data-v="3">★</span><span class="pf-star" data-v="4">★</span><span class="pf-star" data-v="5">★</span>
+        </div>
+        <input type="hidden" id="pf-wtm-val" value="0">
+      </div>
       <button class="profile-save-btn" onclick="saveProfile()">Save</button>
     </div>
     <div class="profile-card">
@@ -709,6 +734,43 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
   <button onclick="signOut()" style="width:100%;text-align:left;padding:10px 16px;background:none;border:none;font-family:inherit;font-size:14px;color:#DC2626;cursor:pointer;font-weight:600;">Sign out</button>
 </div>
 <div id="user-menu-overlay" style="display:none;position:fixed;inset:0;z-index:399;" onclick="hideUserMenu()"></div>
+
+<!-- NETWORK MAP -->
+<div id="network-map-overlay" style="display:none;position:fixed;inset:0;background:#F4F2ED;z-index:400;flex-direction:column;">
+  <div style="background:var(--black);padding:12px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;">
+    <button onclick="closeNetworkMap()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;border-radius:6px;padding:6px 12px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">← Back</button>
+    <div style="color:#fff;font-size:15px;font-weight:700;flex:1;">Network Map</div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span style="font-size:11px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.8px;">Color by</span>
+      <select id="map-color-by" onchange="renderMap()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;border-radius:6px;padding:5px 8px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
+        <option value="wtm">Want to meet</option>
+        <option value="impression">Impression</option>
+        <option value="group">Group</option>
+        <option value="recency">Recency</option>
+      </select>
+    </div>
+    <button onclick="addContactFromMap()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:6px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">+ Add</button>
+  </div>
+  <!-- Legend -->
+  <div id="map-legend" style="padding:8px 16px;display:flex;align-items:center;gap:16px;flex-shrink:0;background:var(--black);border-top:1px solid rgba(255,255,255,0.08);">
+    <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:rgba(255,255,255,0.5);">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#EF4444;"></span>Low
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#F97316;margin-left:4px;"></span>
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#EAB308;margin-left:4px;"></span>
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#22C55E;margin-left:4px;"></span>
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16A34A;margin-left:4px;"></span>High
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-left:auto;">Bubble size = days since last contact &nbsp;|&nbsp; Drag to rearrange</div>
+  </div>
+  <!-- Canvas -->
+  <div id="map-canvas" style="flex:1;position:relative;overflow:hidden;touch-action:none;"></div>
+  <!-- Empty state -->
+  <div id="map-empty" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:var(--text3);">
+    <div style="font-size:32px;margin-bottom:10px;">👥</div>
+    <div style="font-size:15px;font-weight:600;margin-bottom:6px;">No contacts yet</div>
+    <div style="font-size:13px;">Add people from the Network drawer</div>
+  </div>
+</div>
 </div><!-- #root -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script>
@@ -1119,19 +1181,10 @@ function saveCurrentMeeting(showIndicator){
     // Only add to network if:
     // 1. Name has at least 2 words
     // 2. Name has been stable (unchanged) for at least 15 seconds
-    // Only add to network if:
-    // 1. Name has at least 2 words
-    // 2. Name has been stable for 15+ seconds (not changed since last keystroke)
-    // 3. Name matches what was saved in the PREVIOUS periodic save (stable across 2 saves = ~10s)
-    var nameStable = name && name.indexOf(' ')>0 &&
-      name===_lastNameValue &&
-      (Date.now()-_lastNameTime) > 15000 &&
-      name===_prevSavedName;
-    if(nameStable){
-      autoAddToNetwork(name, snap.role||'', snap.date||'');
+    // Sync must-haves to existing contact if present
+    if(name && name.indexOf(' ')>0){
       syncMustHavesToContact(name);
     }
-    // Update previous saved name for next check
     _prevSavedName = name;
     var ind=document.getElementById('nav-autosave');
     if(ind){
@@ -1189,15 +1242,7 @@ function autoAddToNetwork(name, role, callDate){
     return;
   }
   // New contact
-  contacts.unshift({
-    id:'c_'+Date.now(),
-    name:name,
-    company:role||'',
-    notes:'Auto-added from meeting',
-    keepWarm:false,
-    lastCall:callDate||new Date().toISOString().split('T')[0],
-    news:null,newsDate:null
-  });
+  contacts.unshift({id:'c_'+Date.now(),name:name,company:role||'',notes:'Auto-added from meeting',keepWarm:false,lastCall:callDate||new Date().toISOString().split('T')[0],news:null,newsDate:null,impression:0,wantToMeet:0,region:'',group:'',mapX:null,mapY:null});
   saveContacts(contacts);
   renderContactsList();
 }
@@ -1205,7 +1250,7 @@ function autoAddToNetwork(name, role, callDate){
 function applyMeeting(m){
   var sv=function(id,v){var el=document.getElementById(id);if(el)el.value=v||'';};
   sv('f-person',m.person);sv('f-date',m.date);sv('f-type',m.type);sv('f-role',m.role);sv('f-edu',m.edu);sv('f-mil',m.mil);sv('f-conn',m.conn);sv('f-wants-other',m.wantsOther);sv('f-st-loc',m.stLoc);sv('f-st-mutual',m.stMutual);sv('f-st-news',m.stNews);sv('f-st-personal',m.stPersonal);sv('f-st-other',m.stOther);sv('f-notes',m.notes);sv('f-well',m.well);sv('f-improve',m.improve);sv('f-insight',m.insight);sv('f-other',m.other);sv('f-next',m.next);sv('f-next-detail',m.nextDetail);
-  if(m.state){state.wants=m.state.wants||[];state.storyChips=m.state.storyChips||[];state.greenChips=m.state.greenChips||[];state.redChips=m.state.redChips||[];state.scores=m.state.scores||{};state.questions=m.state.questions||[];state.actions=m.state.actions||[];state.keyMessages=m.state.keyMessages||[];state.goals=m.state.goals||[];state.impression=m.state.impression||{stars:0,posTags:[],negTags:[]};}rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();
+  if(m.state){state.wants=m.state.wants||[];state.storyChips=m.state.storyChips||[];state.greenChips=m.state.greenChips||[];state.redChips=m.state.redChips||[];state.scores=m.state.scores||{};state.questions=m.state.questions||[];state.actions=m.state.actions||[];state.keyMessages=m.state.keyMessages||[];state.goals=m.state.goals||[];state.impression=m.state.impression||{stars:0,posTags:[],negTags:[]};}rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();updateAddToNetworkBtn();
 }
 
 // ════════════════════════════════════════
@@ -1266,7 +1311,7 @@ function newMeeting(){
   document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
   document.getElementById('research-result').innerHTML='';
   document.getElementById('research-status').innerHTML='';
-  rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();
+  rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();updateAddToNetworkBtn();
   closeDrawer();switchPhase('prep',document.querySelector('.phase[onclick*="prep"]'));
 }
 
@@ -1277,7 +1322,7 @@ function addContact(){
   var name=document.getElementById('nc-name').value.trim();
   if(!name)return;
   var contacts=loadContacts();
-  contacts.unshift({id:'c_'+Date.now(),name:name,company:document.getElementById('nc-company').value.trim(),notes:document.getElementById('nc-notes').value.trim(),keepWarm:false,lastCall:null,news:null,newsDate:null});
+  contacts.unshift({id:'c_'+Date.now(),name:name,company:document.getElementById('nc-company').value.trim(),notes:document.getElementById('nc-notes').value.trim(),keepWarm:false,lastCall:null,news:null,newsDate:null,impression:0,wantToMeet:0,region:'',group:'',mapX:null,mapY:null});
   saveContacts(contacts);
   document.getElementById('nc-name').value='';document.getElementById('nc-company').value='';document.getElementById('nc-notes').value='';
   renderContactsList();
@@ -1305,7 +1350,7 @@ function recordCall(id){
   document.getElementById('f-role').value=c.company||'';
   _lastNameValue=c.name; _lastNameTime=Date.now()-20000; // pre-settled
   document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
-  if(m.state){state.wants=m.state.wants||[];state.storyChips=m.state.storyChips||[];state.greenChips=m.state.greenChips||[];state.redChips=m.state.redChips||[];state.scores=m.state.scores||{};state.questions=m.state.questions||[];state.actions=m.state.actions||[];state.keyMessages=m.state.keyMessages||[];state.goals=m.state.goals||[];state.impression=m.state.impression||{stars:0,posTags:[],negTags:[]};}rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();
+  if(m.state){state.wants=m.state.wants||[];state.storyChips=m.state.storyChips||[];state.greenChips=m.state.greenChips||[];state.redChips=m.state.redChips||[];state.scores=m.state.scores||{};state.questions=m.state.questions||[];state.actions=m.state.actions||[];state.keyMessages=m.state.keyMessages||[];state.goals=m.state.goals||[];state.impression=m.state.impression||{stars:0,posTags:[],negTags:[]};}rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();updateAddToNetworkBtn();
   closeDrawer();switchPhase('prep',document.querySelector('.phase[onclick*="prep"]'));
 }
 
@@ -1330,6 +1375,10 @@ function openProfile(id){
   document.getElementById('pf-linkedin').value=contact.linkedin||'';
   document.getElementById('pf-notes').value=contact.notes||'';
   document.getElementById('pf-warm').checked=contact.keepWarm||false;
+  document.getElementById('pf-region').value=contact.region||'';
+  document.getElementById('pf-group').value=contact.group||'';
+  setPFStars('pf-impression-stars','pf-impression-val',contact.impression||0);
+  setPFStars('pf-wtm-stars','pf-wtm-val',contact.wantToMeet||0);
   // News
   var newsCard=document.getElementById('pf-news-card');
   if(contact.news){
@@ -1369,6 +1418,10 @@ function saveProfile(){
   contact.linkedin=document.getElementById('pf-linkedin').value.trim();
   contact.notes=document.getElementById('pf-notes').value.trim();
   contact.keepWarm=document.getElementById('pf-warm').checked;
+  contact.region=document.getElementById('pf-region').value.trim();
+  contact.group=document.getElementById('pf-group').value.trim();
+  contact.impression=parseInt(document.getElementById('pf-impression-val').value)||0;
+  contact.wantToMeet=parseInt(document.getElementById('pf-wtm-val').value)||0;
   document.getElementById('profile-header-name').textContent=contact.name;
   saveContacts(contacts);
   renderContactsList();
@@ -1376,6 +1429,22 @@ function saveProfile(){
   var btn=document.querySelector('.profile-save-btn');
   var orig=btn.textContent; btn.textContent='✓ Saved';
   setTimeout(function(){btn.textContent=orig;},1500);
+}
+
+function setPFStars(containerId, valId, val){
+  var container=document.getElementById(containerId);
+  var hiddenInput=document.getElementById(valId);
+  if(!container) return;
+  hiddenInput.value=val;
+  container.querySelectorAll('.pf-star').forEach(function(s){
+    s.classList.toggle('on', parseInt(s.dataset.v)<=val);
+    s.onclick=function(){
+      var v=parseInt(this.dataset.v);
+      var cur=parseInt(hiddenInput.value)||0;
+      var newVal=cur===v?0:v;
+      setPFStars(containerId,valId,newVal);
+    };
+  });
 }
 
 function daysSince(dateStr){
@@ -1506,6 +1575,7 @@ function initResearchUI(){
 var acTimer=null,acCache={};
 function onPersonInput(){
   updateNavPerson();
+  updateAddToNetworkBtn();
   var val=document.getElementById('f-person').value.trim();
   clearTimeout(acTimer);if(val.length<2){closeAC();return;}
   acTimer=setTimeout(function(){fetchSuggestions(val);},600);
@@ -1653,6 +1723,50 @@ function switchPhase(id,btn){
   if(id==='summary')buildSummary();
 }
 function toggleCard(hd){var body=hd.nextElementSibling;var chev=hd.querySelector('.chevron');var open=body.classList.toggle('open');chev.classList.toggle('open',open);}
+function updateAddToNetworkBtn(){
+  var name=(document.getElementById('f-person').value||'').trim();
+  var row=document.getElementById('add-to-network-row');
+  var lbl=document.getElementById('add-to-network-label');
+  if(!row) return;
+  if(name.length<2){ row.style.display='none'; return; }
+  row.style.display='block';
+  // Check if already in network
+  var contacts=loadContacts();
+  var exists=contacts.find(function(c){return c.name.toLowerCase()===name.toLowerCase();});
+  if(exists){
+    lbl.textContent='✓ Already in Network';
+    row.querySelector('button').style.background='var(--greenl)';
+    row.querySelector('button').style.borderColor='#86EFAC';
+    row.querySelector('button').style.color='var(--green)';
+    row.querySelector('button').disabled=true;
+  } else {
+    lbl.textContent='Add to Network';
+    row.querySelector('button').style.background='';
+    row.querySelector('button').style.borderColor='';
+    row.querySelector('button').style.color='';
+    row.querySelector('button').disabled=false;
+  }
+}
+
+function addPersonToNetwork(){
+  var name=(document.getElementById('f-person').value||'').trim();
+  var role=(document.getElementById('f-role').value||'').trim();
+  var date=(document.getElementById('f-date').value||'');
+  if(!name) return;
+  var contacts=loadContacts();
+  var exists=contacts.find(function(c){return c.name.toLowerCase()===name.toLowerCase();});
+  if(exists){ return; }
+  contacts.unshift({
+    id:'c_'+Date.now(), name:name, company:role, notes:'',
+    keepWarm:false, lastCall:date||new Date().toISOString().split('T')[0],
+    news:null, newsDate:null, impression:0, wantToMeet:0,
+    region:'', group:'', mapX:null, mapY:null
+  });
+  saveContacts(contacts);
+  renderContactsList();
+  updateAddToNetworkBtn();
+}
+
 function updateNavPerson(){var v=document.getElementById('f-person').value||'New meeting';document.getElementById('nav-person').textContent=v.length>18?v.slice(0,16)+'…':v;}
 function refreshQuickRef(){
   var body=document.getElementById('qref-body');var parts=[];
@@ -2283,6 +2397,213 @@ function renderQADebrief(){
 }
 
 function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+
+// ════════════════════════════════════════
+// NETWORK MAP
+// ════════════════════════════════════════
+var GROUP_COLORS = ['#6366F1','#EC4899','#F59E0B','#10B981','#3B82F6','#EF4444','#8B5CF6','#14B8A6'];
+var _groupColorMap = {};
+
+function getGroupColor(group){
+  if(!group) return '#9CA3AF';
+  if(!_groupColorMap[group]){
+    var keys=Object.keys(_groupColorMap);
+    _groupColorMap[group]=GROUP_COLORS[keys.length % GROUP_COLORS.length];
+  }
+  return _groupColorMap[group];
+}
+
+function scoreColor(val, max){
+  if(!val) return '#D1D5DB';
+  var pct=(val-1)/(max-1);
+  if(pct<0.25) return '#EF4444';
+  if(pct<0.5)  return '#F97316';
+  if(pct<0.75) return '#EAB308';
+  if(pct<0.9)  return '#22C55E';
+  return '#16A34A';
+}
+
+function recencyColor(days){
+  if(days===null) return '#D1D5DB';
+  if(days<14) return '#16A34A';
+  if(days<30) return '#22C55E';
+  if(days<60) return '#EAB308';
+  if(days<90) return '#F97316';
+  return '#EF4444';
+}
+
+function getBubbleColor(contact, colorBy){
+  if(colorBy==='wtm')        return scoreColor(contact.wantToMeet,5);
+  if(colorBy==='impression') return scoreColor(contact.impression,5);
+  if(colorBy==='group')      return getGroupColor(contact.group);
+  if(colorBy==='recency')    return recencyColor(daysSince(contact.lastCall));
+  return '#9CA3AF';
+}
+
+function getBubbleRadius(contact){
+  var days=daysSince(contact.lastCall);
+  if(days===null) return 38;
+  if(days===0)    return 24;
+  if(days<7)      return 26;
+  if(days<30)     return 30;
+  if(days<60)     return 36;
+  if(days<90)     return 42;
+  if(days<180)    return 50;
+  return 58;
+}
+
+function openNetworkMap(){
+  _groupColorMap={};
+  document.getElementById('network-map-overlay').style.display='flex';
+  renderMap();
+}
+
+function closeNetworkMap(){
+  document.getElementById('network-map-overlay').style.display='none';
+}
+
+function addContactFromMap(){
+  closeNetworkMap();
+  openDrawer();
+  // switch to network tab
+  var ntab=document.querySelector('.dtab:last-child');
+  if(ntab) switchDrawerTab('network',ntab);
+}
+
+function renderMap(){
+  var canvas=document.getElementById('map-canvas');
+  var emptyEl=document.getElementById('map-empty');
+  var contacts=loadContacts();
+  canvas.innerHTML='';
+
+  if(!contacts.length){
+    emptyEl.style.display='block'; return;
+  }
+  emptyEl.style.display='none';
+
+  var colorBy=document.getElementById('map-color-by').value;
+  var W=canvas.offsetWidth||window.innerWidth;
+  var H=canvas.offsetHeight||(window.innerHeight-120);
+
+  // Assign random positions if not set
+  contacts.forEach(function(ct){
+    if(ct.mapX===null||ct.mapX===undefined||isNaN(ct.mapX)){
+      ct.mapX=80+Math.random()*(W-160);
+    }
+    if(ct.mapY===null||ct.mapY===undefined||isNaN(ct.mapY)){
+      ct.mapY=80+Math.random()*(H-160);
+    }
+  });
+
+  contacts.forEach(function(ct){
+    var r=getBubbleRadius(ct);
+    var col=getBubbleColor(ct,colorBy);
+    var initials=(ct.name||'?').split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();
+
+    var bubble=document.createElement('div');
+    bubble.style.cssText='position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;user-select:none;-webkit-user-select:none;transition:box-shadow 0.15s;box-shadow:0 2px 8px rgba(0,0,0,0.15);';
+    bubble.style.width=(r*2)+'px';
+    bubble.style.height=(r*2)+'px';
+    bubble.style.background=col;
+    bubble.style.left=(ct.mapX-r)+'px';
+    bubble.style.top=(ct.mapY-r)+'px';
+
+    var label=document.createElement('div');
+    label.style.cssText='font-size:'+Math.max(10,Math.min(14,r*0.45))+'px;font-weight:700;color:#fff;text-align:center;line-height:1.2;padding:0 4px;pointer-events:none;';
+    label.textContent=initials;
+
+    var name=document.createElement('div');
+    name.style.cssText='font-size:'+Math.max(8,Math.min(11,r*0.32))+'px;color:rgba(255,255,255,0.85);text-align:center;line-height:1.2;padding:0 3px;pointer-events:none;overflow:hidden;max-width:'+(r*1.8)+'px;white-space:nowrap;text-overflow:ellipsis;';
+    name.textContent=(ct.name||'').split(' ')[0];
+
+    bubble.appendChild(label);
+    if(r>=28) bubble.appendChild(name);
+    canvas.appendChild(bubble);
+
+    // ── DRAG ──
+    var dragging=false, ox=0, oy=0, moved=false;
+
+    bubble.addEventListener('mousedown',function(e){
+      e.preventDefault(); dragging=true; moved=false;
+      ox=e.clientX-ct.mapX; oy=e.clientY-ct.mapY;
+      bubble.style.boxShadow='0 8px 24px rgba(0,0,0,0.25)';
+      bubble.style.zIndex='10';
+    });
+    document.addEventListener('mousemove',function(e){
+      if(!dragging) return; moved=true;
+      ct.mapX=Math.max(r,Math.min(W-r,e.clientX-ox));
+      ct.mapY=Math.max(r,Math.min(H-r,e.clientY-oy));
+      bubble.style.left=(ct.mapX-r)+'px';
+      bubble.style.top=(ct.mapY-r)+'px';
+    });
+    document.addEventListener('mouseup',function(){
+      if(!dragging) return; dragging=false;
+      bubble.style.boxShadow='0 2px 8px rgba(0,0,0,0.15)';
+      bubble.style.zIndex='';
+      if(moved){ saveMapPositions(contacts); }
+    });
+
+    // ── TOUCH DRAG ──
+    bubble.addEventListener('touchstart',function(e){
+      e.preventDefault(); dragging=true; moved=false;
+      var t=e.touches[0];
+      ox=t.clientX-ct.mapX; oy=t.clientY-ct.mapY;
+      bubble.style.zIndex='10';
+    },{passive:false});
+    bubble.addEventListener('touchmove',function(e){
+      e.preventDefault(); moved=true;
+      var t=e.touches[0];
+      ct.mapX=Math.max(r,Math.min(W-r,t.clientX-ox));
+      ct.mapY=Math.max(r,Math.min(H-r,t.clientY-oy));
+      bubble.style.left=(ct.mapX-r)+'px';
+      bubble.style.top=(ct.mapY-r)+'px';
+    },{passive:false});
+    bubble.addEventListener('touchend',function(){
+      dragging=false; bubble.style.zIndex='';
+      if(moved){ saveMapPositions(contacts); }
+      else { openProfile(ct.id); }
+    });
+
+    // ── CLICK to open profile (no drag) ──
+    bubble.addEventListener('click',function(){
+      if(!moved) openProfile(ct.id);
+      moved=false;
+    });
+  });
+
+  // ── GROUP LABELS ──
+  if(colorBy==='group'){
+    var groups={};
+    contacts.forEach(function(ct){
+      if(ct.group){
+        if(!groups[ct.group]) groups[ct.group]={col:getGroupColor(ct.group)};
+      }
+    });
+    var legend=document.getElementById('map-legend');
+    var existing=legend.querySelector('.group-legend');
+    if(existing) existing.remove();
+    var gl=document.createElement('div');
+    gl.className='group-legend';
+    gl.style.cssText='display:flex;flex-wrap:wrap;gap:8px;';
+    Object.keys(groups).forEach(function(g){
+      var chip=document.createElement('div');
+      chip.style.cssText='display:flex;align-items:center;gap:4px;font-size:11px;color:rgba(255,255,255,0.7);';
+      chip.innerHTML='<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+groups[g].col+';"></span>'+esc(g);
+      gl.appendChild(chip);
+    });
+    legend.appendChild(gl);
+  }
+}
+
+function saveMapPositions(contacts){
+  var all=loadContacts();
+  contacts.forEach(function(ct){
+    var match=all.find(function(x){return x.id===ct.id;});
+    if(match){match.mapX=ct.mapX;match.mapY=ct.mapY;}
+  });
+  saveContacts(all);
+}
 
 // ════════════════════════════════════════
 // COPY
