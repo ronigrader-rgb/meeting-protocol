@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -355,7 +356,7 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
 <div class="nav">
   <div class="nav-top">
     <button class="nav-menu" onclick="openDrawer()">☰</button>
-    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v11</span></div>
+    <div class="nav-title">Meeting Protocol <span style="font-size:9px;font-weight:400;opacity:0.4;letter-spacing:0.5px;vertical-align:middle;">v11.1</span></div>
     <div class="nav-person" id="nav-person">New meeting</div>
     <div id="user-avatar" style="display:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);overflow:hidden;cursor:pointer;flex-shrink:0;" onclick="showUserMenu()" title="Account"></div>
     <button class="lang-btn" id="lang-btn" onclick="toggleLang()">עב</button>
@@ -1028,6 +1029,8 @@ function applyLang(){
 var MEETINGS_KEY='mp_meetings_v1', CONTACTS_KEY='mp_contacts_v1', BRAVE_KEY_STORAGE='mp_brave_key_v1';
 var currentId=null;
 var _meetingDirty=false; // true once user has made any change
+var _lastNameValue=''; // track last saved name
+var _lastNameTime=0;  // when name last changed
 var state={wants:[],storyChips:[],greenChips:[],redChips:[],scores:{},questions:[],actions:[],keyMessages:[],goals:[],impression:{stars:0,posTags:[],negTags:[]}};
 
 var IMP_POS = ['Ambitious','Accountable','Authentic','Trustworthy','Resilient','Sharp','Collaborative','Generous','Self-aware','Driven'];
@@ -1112,8 +1115,13 @@ function saveCurrentMeeting(showIndicator){
   // Only sync to network on periodic save (showIndicator=true), not on every keystroke
   if(showIndicator){
     var name=(snap.person||'').trim();
-    // Only add to network if name looks complete (has a space = at least 2 words)
-    if(name && name.indexOf(' ')>0){
+    // Only add to network if:
+    // 1. Name has at least 2 words
+    // 2. Name has been stable (unchanged) for at least 15 seconds
+    var nameStable = name && name.indexOf(' ')>0 &&
+      name===_lastNameValue &&
+      (Date.now()-_lastNameTime) > 15000;
+    if(nameStable){
       autoAddToNetwork(name, snap.role||'', snap.date||'');
       syncMustHavesToContact(name);
     }
@@ -1229,7 +1237,7 @@ function loadMeeting(id,e){
   saveCurrentMeeting();
   var m=loadMeetings().find(function(x){return x.id===id;});
   if(!m)return;
-  currentId=id; _meetingDirty=true; applyMeeting(m); closeDrawer();
+  currentId=id; _meetingDirty=true; _lastNameValue=(m.person||''). trim(); _lastNameTime=Date.now(); applyMeeting(m); closeDrawer();
   switchPhase('prep',document.querySelector('.phase[onclick*="prep"]'));
 }
 
@@ -1286,6 +1294,7 @@ function recordCall(id){
   ['f-person','f-date','f-type','f-role','f-edu','f-mil','f-conn','f-wants-other','f-st-loc','f-st-mutual','f-st-news','f-st-personal','f-st-other','f-notes','f-well','f-improve','f-insight','f-next','f-next-detail'].forEach(function(id2){var el=document.getElementById(id2);if(el)el.value='';});
   document.getElementById('f-person').value=c.name;
   document.getElementById('f-role').value=c.company||'';
+  _lastNameValue=c.name; _lastNameTime=Date.now()-20000; // pre-settled
   document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
   if(m.state){state.wants=m.state.wants||[];state.storyChips=m.state.storyChips||[];state.greenChips=m.state.greenChips||[];state.redChips=m.state.redChips||[];state.scores=m.state.scores||{};state.questions=m.state.questions||[];state.actions=m.state.actions||[];state.keyMessages=m.state.keyMessages||[];state.goals=m.state.goals||[];state.impression=m.state.impression||{stars:0,posTags:[],negTags:[]};}rebuildChips();renderList('questions');renderList('actions');renderScores();updateNavPerson();renderQADuring();updateQABadge();renderKMPrep();renderKMDuring();renderGoalsPrep();renderGoalsDebrief();
   closeDrawer();switchPhase('prep',document.querySelector('.phase[onclick*="prep"]'));
@@ -2479,6 +2488,11 @@ function initApp(){
   document.addEventListener('input',function(e){
     if(e.target.closest('#drawer')) return;
     _meetingDirty=true;
+    // Track when name field changes
+    if(e.target.id==='f-person'){
+      var newName=e.target.value.trim();
+      if(newName!==_lastNameValue){ _lastNameValue=newName; _lastNameTime=Date.now(); }
+    }
     clearTimeout(_inputDebounce);
     _inputDebounce=setTimeout(function(){saveCurrentMeeting(false);},2000);
   });
